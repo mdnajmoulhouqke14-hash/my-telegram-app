@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gift Reward App</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: var(--tg-theme-bg-color, #18222d);
+            color: var(--tg-theme-text-color, #ffffff);
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 400px;
+            margin: 0 auto;
+            background: var(--tg-theme-secondary-bg-color, #242f3d);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        h2 { margin-top: 0; color: #34c759; }
+        .status-box {
+            background: #1c242f; padding: 15px; border-radius: 8px; margin-bottom: 20px;
+            font-size: 18px; font-weight: bold;
+        }
+        button {
+            width: 100%; padding: 15px; font-size: 16px; font-weight: bold;
+            border: none; border-radius: 8px; cursor: pointer; margin-bottom: 10px;
+            transition: 0.3s;
+        }
+        .btn-ad { background-color: #0088cc; color: white; }
+        .btn-ad:disabled { background-color: #555; cursor: not-allowed; }
+        .btn-claim { background-color: #ff3b30; color: white; display: none; }
+        
+        /* Ad Overlay Styles */
+        #adOverlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: black; z-index: 1000; flex-direction: column;
+        }
+        iframe { width: 100%; height: 90%; border: none; }
+        .ad-header {
+            height: 10%; background: #222; display: flex; justify-content: space-between;
+            align-items: center; padding: 0 20px; color: white; font-weight: bold;
+        }
+        #closeAdBtn {
+            background: red; color: white; border: none; padding: 10px 15px;
+            border-radius: 5px; cursor: pointer; display: none;
+        }
+        #timerText { font-size: 18px; color: yellow; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>🎁 Daily Reward</h2>
+        <div class="status-box">
+            Ads Watched: <span id="adCount">0</span> / 15
+        </div>
+        <p id="msgText" style="color: #ffcc00; font-size: 14px; margin-bottom: 15px;"></p>
+        
+        <button id="watchBtn" class="btn-ad" onclick="startAd()">📺 Watch Ad (20s)</button>
+        <button id="claimBtn" class="btn-claim" onclick="claimGift()">🎁 Claim 20 Tiktok Gift</button>
+    </div>
+
+    <div id="adOverlay">
+        <div class="ad-header">
+            <span id="timerText">Please wait 20s...</span>
+            <button id="closeAdBtn" onclick="closeAd()">❌ Close</button>
+        </div>
+        <iframe id="adFrame" src=""></iframe>
+    </div>
+
+    <script>
+        // Telegram Web App Initialization
+        const tg = window.Telegram.WebApp;
+        tg.expand(); // Make it full screen
+
+        // Config variables
+        const AD_LINK = "https://www.profitablecpmratenetwork.com/p2tah33s3?key=3cc9f3b0ea064b095d90b5cef5323f0a";
+        const BOT_TOKEN = "8703486951:AAHhTs0RuNw9PfOFCI3ZyDuN3LWXz9K7cW4";
+        const ADMIN_ID = "7511762189";
+        const TOTAL_ADS_REQUIRED = 15;
+        const AD_DURATION = 20; // in seconds
+        const COOLDOWN_TIME = 5000; // 5 seconds in milliseconds
+
+        // Load state from Local Storage
+        let adsWatched = parseInt(localStorage.getItem('adsWatched')) || 0;
+        let lastAdTime = parseInt(localStorage.getItem('lastAdTime')) || 0;
+        let resetTime = parseInt(localStorage.getItem('resetTime')) || 0;
+
+        let adTimerInterval;
+
+        function checkResetTime() {
+            let now = Date.now();
+            if (resetTime > 0 && now >= resetTime) {
+                // 24 hours passed, reset everything
+                adsWatched = 0;
+                resetTime = 0;
+                localStorage.setItem('adsWatched', 0);
+                localStorage.setItem('resetTime', 0);
+            }
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('adCount').innerText = adsWatched;
+            
+            if (resetTime > Date.now()) {
+                document.getElementById('watchBtn').disabled = true;
+                document.getElementById('msgText').innerText = "You have completed today's task. Come back after 24 hours!";
+                document.getElementById('claimBtn').style.display = "none";
+            } else if (adsWatched >= TOTAL_ADS_REQUIRED) {
+                document.getElementById('watchBtn').style.display = "none";
+                document.getElementById('claimBtn').style.display = "block";
+                document.getElementById('msgText').innerText = "Task complete! Click the button below to claim your gift.";
+            } else {
+                document.getElementById('watchBtn').style.display = "block";
+                document.getElementById('claimBtn').style.display = "none";
+                document.getElementById('watchBtn').disabled = false;
+                document.getElementById('msgText').innerText = "";
+            }
+        }
+
+        function startAd() {
+            let now = Date.now();
+            if (now - lastAdTime < COOLDOWN_TIME) {
+                alert("Please wait 5 seconds before watching the next ad.");
+                return;
+            }
+
+            // Show Ad Overlay
+            document.getElementById('adOverlay').style.display = "flex";
+            document.getElementById('adFrame').src = AD_LINK; // Load Monetag link
+            document.getElementById('closeAdBtn').style.display = "none";
+            
+            let timeLeft = AD_DURATION;
+            document.getElementById('timerText').innerText = `Please wait ${timeLeft}s...`;
+
+            adTimerInterval = setInterval(() => {
+                timeLeft--;
+                document.getElementById('timerText').innerText = `Please wait ${timeLeft}s...`;
+                
+                if (timeLeft <= 0) {
+                    clearInterval(adTimerInterval);
+                    document.getElementById('timerText').innerText = "Ad Finished!";
+                    document.getElementById('closeAdBtn').style.display = "block"; // Show 'X' button
+                }
+            }, 1000);
+        }
+
+        function closeAd() {
+            // Close Ad view
+            document.getElementById('adOverlay').style.display = "none";
+            document.getElementById('adFrame').src = ""; // Stop ad running in background
+            
+            // Increment logic
+            adsWatched++;
+            localStorage.setItem('adsWatched', adsWatched);
+            lastAdTime = Date.now();
+            localStorage.setItem('lastAdTime', lastAdTime);
+            
+            updateUI();
+        }
+
+        function claimGift() {
+            let user = tg.initDataUnsafe?.user;
+            let username = user?.username ? `@${user.username}` : "No Username";
+            let name = user?.first_name || "Unknown User";
+            let tgId = user?.id || "Unknown ID";
+
+            // Message format to send to you
+            let textMsg = `🎁 *New Gift Claim!*\n\n👤 *Name:* ${name}\n🔗 *Username:* ${username}\n🆔 *User ID:* ${tgId}\n✅ *Completed:* 15 Ads\n🎁 *Reward:* 20 Tiktok Gift`;
+
+            // Send to Telegram Bot API
+            let apiUrl = `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage?chat_id=${ADMIN_ID}&text=${encodeURIComponent(textMsg)}&parse_mode=Markdown`;
+
+            fetch(apiUrl)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.ok) {
+                        alert("Claim Successful! Admin has been notified.");
+                        // Set 24 hours (86400000 ms) timer
+                        resetTime = Date.now() + 86400000;
+                        localStorage.setItem('resetTime', resetTime);
+                        adsWatched = 0;
+                        localStorage.setItem('adsWatched', 0);
+                        updateUI();
+                    } else {
+                        alert("Error sending message to admin!");
+                    }
+                })
+                .catch(err => {
+                    alert("Network error. Please try again.");
+                });
+        }
+
+        // Run check on load
+        checkResetTime();
+    </script>
+</body>
+</html>
